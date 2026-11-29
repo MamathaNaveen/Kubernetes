@@ -615,6 +615,58 @@ The purpose and the mechanism are independent choices.
 A readiness probe might use httpGet, a liveness probe on the same pod might use exec, and a startup probe might use tcpSocket - whatever fits what each check needs to learn.
 In the next task you will write a probe that uses exec.
 
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slow-app
+spec:
+  replicas: 1
+  selector: 
+    matchLabels:
+      app: slow-app
+  template:
+    metadata:
+      labels:
+        app: slow-app
+    spec:
+      containers:
+      - name: web
+        image: nginx:alpine
+        livenessProbe:
+          exec:
+            - cat 
+            - /etc/nginx/nginx.conf
 
+
+
+======================================Volumes==================================
+
+emptyDir
+ dies with Pod, common for containers.. 
+
+The simplest volume in Kubernetes is called emptyDir. The name is literal: when the Pod starts, 
+Kubernetes creates an empty directory for it, and mounts that directory into your container at a path you choose. Your container writes into that path like any normal folder.
+root@escbash-lab:~# kubectl exec scratch-pod -- sh -c 'echo "scratch spac
+e" > /data/hello.txt'
+root@escbash-lab:~# kubectl exec scratch-pod -- cat /data/hello.txt
+scratch space
+root@escbash-lab:~# 
+root@escbash-lab:~# cat scratch-pod.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scratch-pod
+spec:
+  containers:
+    - name: app
+      image: busybox
+      command: ["sh", "-c" , "sleep 3600"]
+      volumeMounts:
+        - name: cache
+          mountPath: /data
+  volumes:
+    - name: cache
+      emptyDir: {}
+root@escbash-lab:~# 
 
 
