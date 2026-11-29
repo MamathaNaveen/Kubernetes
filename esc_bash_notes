@@ -669,4 +669,12 @@ spec:
       emptyDir: {}
 root@escbash-lab:~# 
 
+emptyDir dies with POD. Hence otehr options which stays even when pod dies ??
 
+ PersistentVolume and the PersistentVolumeClaim
+
+PersistentVolume:
+A PersistentVolume, or PV, is a real piece of storage in the cluster. 
+It could be a disk on a cloud provider, an NFS share, or, on your kind cluster, a folder on the node. 
+The important thing is that a PV is not part of any Pod. 
+It exists in its own right, and it keeps its data whether or not any Pod is currently using it.
