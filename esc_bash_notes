@@ -678,3 +678,67 @@ A PersistentVolume, or PV, is a real piece of storage in the cluster.
 It could be a disk on a cloud provider, an NFS share, or, on your kind cluster, a folder on the node. 
 The important thing is that a PV is not part of any Pod. 
 It exists in its own right, and it keeps its data whether or not any Pod is currently using it.
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-pod
+spec:
+  containers:
+    - name: app
+      image: busybox
+      command: ["sleep", "3600"]
+      volumeMounts:
+        - name: store
+          mountPath: /data
+  volumes:
+    - name: store
+      persistentVolumeClaim:
+        claimName: data-pvc
+
+
+
+
+A PersistentVolumeClaim, or PVC, is your request for storage. In it you say what you need - roughly this much space, 
+used in this way - and hand it to the cluster. 
+The cluster finds or creates a PV that satisfies the request and connects the two. 
+Once that happens the claim is Bound to a volume, and your Pods use the claim, never the PV directly.
+
+
+
+example:
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi
+
+
+
+root@escbash-lab:~# cat pvc-pod..yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-pod
+spec:
+  containers:
+    - name: app
+      image: busybox
+      command: ["sh","-c","sleep 3600"]
+      volumeMounts:
+        - name: store
+          mountPath: /data
+  volumes:
+    - name: store
+      persistentVolumeClaim:
+        claimName: data-pvc
+
+
+execute command"
+kubectl exec -it data-pvc -- sh 
+
