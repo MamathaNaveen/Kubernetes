@@ -742,3 +742,76 @@ spec:
 execute command"
 kubectl exec -it data-pvc -- sh 
 
+==============================Init Containers ====================================
+Initialize something before app runs. 
+initlialing itelf is done by another containers called init containers which runs and exits in the begiing and then real containers starts. 
+commands:
+   65  kubectl delete pod initdemo
+   66  kubectl describe pod initdemo 
+   67  kubectl apply -f initdemo.yaml 
+   68  kubectl get pods
+   69  kubectl logs initdemo -c app
+   70  kubectl logs initdemo -c setup
+   71  kubectl get pods
+   72  kubectl describe pod initdemo 
+   73  cat initdemo.yaml 
+
+root@escbash-lab:~# cat initdemo.yaml 
+apiVersion: v1
+
+kind: Pod
+
+metadata:
+  name: initdemo
+
+spec:
+  containers:
+    - name: app
+      image: busybox
+      command: ["/bin/sh", "-c", "sleep 3600"]
+      volumeMounts:
+        - name: shared
+          mountPath: /work
+
+  initContainers:
+    - name: setup
+      image: busybox
+      command: ["/bin/sh", "-c" ,"echo ready > /work/ready.txt"]
+      volumeMounts:
+        - name: shared
+          mountPath: /work
+
+  volumes:
+    - name: shared
+      emptyDir: {}
+
+
+SIDECAR:
+A sidecar is a second container in the pod that runs ALONGSIDE the app for the pod's entire life. 
+It is not the main app, and it is not one-off setup. It is a long-running helper that supports the app while it works. 
+Because it lives in the same pod, it shares the app's network and can share its files.
+
+Common real sidecars:
+
+A log shipper that reads the log files the app writes into a shared volume and forwards them somewhere central.
+A proxy that sits on the pod's network and handles traffic in and out of the app.
+A content sync helper that pulls fresh files into a shared volume that the app then serves.
+
+root@escbash-lab:~# cat sidecar.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: weblog
+spec:
+  containers:
+    - name: sidecar
+      image: busybox
+      command: ["sh", "-c","while true; do echo tick;sleep 10; done"]
+    - name: app
+      image: nginx:alpine  
+
+sidecar runs job continously. 
+
+
+
+
