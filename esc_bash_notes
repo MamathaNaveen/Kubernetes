@@ -840,6 +840,41 @@ spec:
     - name: shared
       emptyDir: {}
 
+COmpletion JOBS run and exit and NOT DEPLOYMENT PODS taht keeps running time
+
+× Server workload (Deployment)
+Meant to run forever
+start, run, run, run...
+If it exits, restart it
+× Task workload (Job)
+Meant to run once
+start, do work, exit (done)
+If it exits cleanly, leave it alone
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hello
+spec:
+  template:
+    spec:
+      containers:
+        - name: hello
+          image: busybox
+          command: ["sh", "-c", "echo hello from a job"]
+      restartPolicy: Never
+
+The restartPolicy must be Never or OnFailure for a Job. A normal Pod defaults to Always, 
+which means "if the container exits, start it again" - the very behaviour a run-to-completion task must not have. 
+Kubernetes will reject a Job whose template says Always, so you set it explicitly. 
+Never means let the container exit and leave it. OnFailure means retry only if it fails.
+kubectl get job <name> - show a Job and its completion count
+
+kubectl get job <jobname>
+
+
+
+
 
 
 
