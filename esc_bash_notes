@@ -812,6 +812,34 @@ spec:
 
 sidecar runs job continously. 
 
+to exec command on a single container
+kubectl exec mypod -c reader -- cat /data/message.txt
+
+
+
+Sharing data across containers for diff activities:
+apiVersion: v1
+kind: Pod
+metadata:
+  name: sharebox
+spec:
+  containers:
+    - name: writer
+      image: busybox
+      command: ["sh","-c","echo 'hello from writer' > /data/message.txt && sleep 3600"]
+      volumeMounts:
+        - name: shared
+          mountPath: /data
+    - name: reader
+      image: busybox
+      command: ["sh","-c","sleep 3600"]
+      volumeMounts:
+        - name: shared
+          mountPath: /data
+  volumes:
+    - name: shared
+      emptyDir: {}
+
 
 
 
