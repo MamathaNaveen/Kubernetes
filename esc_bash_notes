@@ -873,8 +873,135 @@ kubectl get job <name> - show a Job and its completion count
 kubectl get job <jobname>
 
 
+RESTART POLICY
+
+root@escbash-lab:~# cat hello-job.yaml 
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hello
+spec:
+  template:
+    spec:
+      containers:
+        - name: hello
+          image: busybox
+          command: ["sh","-c","echo hello from a job"]
+      restartPolicy: Never
+
+root@escbash-lab:~# 
+
+JOBs completions and parallelism. 
+By default a Job runs its Pods one after another - it starts one, waits for it to finish, starts the next.
+The second field, parallelism, changes that. It says how many Pods may run at the same time.
+Set parallelism: 2 alongside completions: 3 and the Job runs two Pods at once, and as each finishes it starts another until three have completed.
+
+   completions: 3, parallelism: 1        completions: 3, parallelism: 2
+
+   [run] -> [run] -> [run]               [run] [run]
+    done    done     done                  \    /  -> [run]
+   one at a time                          two at a time, then the last
+
+example: 
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch
+spec:
+  completions: 3
+  template:
+    spec:
+      containers:
+        - name: worker
+          image: busybox
+          command: ["sh", "-c", "echo doing one unit of work"]
+      restartPolicy: Never
 
 
+JOB:
+one by one jobs gets completed in 3 pods. 
+root@escbash-lab:~# kubectl get pods
+NAME          READY   STATUS      RESTARTS   AGE
+batch-726nf   1/1     Running     0          1s
+batch-8zp52   0/1     Completed   0          11s
+batch-t5p55   0/1     Completed   0          5s
+root@escbash-lab:~# kubectl get pods
+NAME          READY   STATUS      RESTARTS   AGE
+batch-726nf   0/1     Completed   0          2s
+batch-8zp52   0/1     Completed   0          12s
+batch-t5p55   0/1     Completed   0          6s
+root@escbash-lab:~# cat batch-job.yaml 
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: batch
+spec:
+  completions: 3
+  template:
+    spec:
+      containers:
+        - name: job1
+          image: busybox
+          command: ["sh","-c","echo doing one unit of work"]
+      restartPolicy: Never
+root@escbash-lab:~# 
+
+================================CRONJOB====================================
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: report
+spec:
+  schedule: "*/5 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: report
+              image: busybox
+              command: ["sh", "-c", "date"]
+          restartPolicy: Never
+
+
+kubectl get cronjob report
+NAME     SCHEDULE      SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+report   */5 * * * *   False     0        <none>         8s
+
+
+root@escbash-lab:~# cat report-cronjob.yaml 
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: report
+spec:
+  schedule: "*/5 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:     
+           - name: job
+             image: busybox
+             command: ["sh", "-c","date"]
+          restartPolicy: Never
+
+
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: job
+              image: busybox
+              command: ["sh","-c","echo running the backup"]
+          restartPolicy: Never
 
 
 
