@@ -1004,4 +1004,80 @@ spec:
           restartPolicy: Never
 
 
+=========================MultiNode Cluster
+A multi-node cluster
+You already know kind create cluster makes a one-node cluster. To ask for more nodes, you hand kind a small configuration file that lists the nodes you want and what role each one plays. That file is already written for you on this machine, at the path /root/kind-multinode.yaml, and it describes a three-node cluster:
+
+
+  control-plane   runs the "brain" of the cluster
+  worker          runs your pods
+  worker          runs your pods
+
+kind create cluster --config /root/kind-multinode.yaml
+kubectl get nodes
+
+example:
+root@escbash-lab:~# cat kind-multinode.yaml 
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+
+==================why one pod per node====================
+few tools like below
+A log collector that reads the log files on a node and ships them somewhere central. Every node writes logs, so every node needs a collector.
+A monitoring agent that reports a node's CPU, memory, and disk. You want that reading from each node, or you are blind to the ones you missed.
+A networking helper that sets up how pods on a node reach the network. A node without it cannot run pods correctly.
+
+need to be run on every node to monitor the host and revert back heakth status. But using deployment will fail here since
+it will host tehse are avail free space. wont work.
+
+to address this DaemonSet:
+
+
+SOOOOO
+
+Where a Deployment says "keep N copies running somewhere," 
+a DaemonSet says "keep one copy running on each node." It is the right tool for the per-node agents from the last lesson.
+
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-agent
+
+spec:
+  selector: 
+    matchLabels:
+      app: node-agent
+  template:
+    metadata:
+      labels:
+        name: node-agent
+        app: node-agent
+    spec:
+      containers:
+        - name: ds1
+          image: busybox
+          command: ["sh","-c","sleep 3600"]
+
+
+Add a node to the cluster, and the DaemonSet notices there is now a node with no copy of its pod, 
+and it starts one there straight away.
+ The point to carry forward is simple: a DaemonSet covers every eligible node automatically, 
+and by default the control-plane is left out
+
+root@escbash-lab:~# kubectl get pods -l app=node-agent  -o wide
+NAME               READY   STATUS    RESTARTS   AGE   IP           NODE           NOMINATED NODE   READINESS GATES
+node-agent-df2sx   1/1     Running   0          12m   10.244.2.2   kind-worker    <none>           <none>
+node-agent-tbxjk   1/1     Running   0          12m   10.244.1.2   kind-worker2   <none>           <none>
+root@escbash-lab:~# 
+
+
+
+
+
+
+
 
