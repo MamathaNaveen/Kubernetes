@@ -1353,6 +1353,55 @@ spec:
 
 disktype label must be In the list of values [ssd]. The operator is what buys you the extra power - besides In, you can use NotIn to keep a pod off certain nodes, or Exists to match any node 
 
+root@escbash-lab:~# cat affinity.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-affinity
+spec:
+  containers:
+    - name: web
+      image: nginx:alpine
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+            - key: disktype
+              operator: In
+              values: 
+                - ssd
+
+
+==============================TAINTS AND TOLERATIONS=====================================
+A taint repels
+A taint is a mark you put on a node that says "keep pods off me." You add one with:
+
+===> kubectl taint node kind-worker2 dedicated=logging:NoSchedule
+
+The NoSchedule effect is the common one: it blocks new pods from being scheduled there. (Pods already running on the node are left alone.)
+ The taint repels; the toleration is the pod's pass to ignore it.
+
+Added in POD level to escape taint or tolerate and move into it. 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: logger
+spec:
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: logging
+      effect: NoSchedule
+  containers:
+    - name: logger
+      image: nginx:alpine
+
+kind automatically taints kind-control-plane with a NoSchedule taint so ordinary workloads stay off it and leave the cluster's brain alone.
+To remove a taint you added, repeat the command with a trailing - on the key: 
+==> kubectl taint node kind-worker2 dedicated-.
+
+
 
 
 
