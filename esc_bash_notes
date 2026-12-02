@@ -1206,13 +1206,152 @@ web-1   1/1     Running   0          5m10s   10.244.0.6   kind-control-plane   <
 root@escbash-lab:~# 
 
 
+if the requirement is having seperate Data to write for each pod and consistent data even after restart and reboot. Then volumeClaimTemplates will help
+each pod get its own data
+The pattern for each PVC name is <template-name>-<statefulset-name>-<ordinal>. 
+So a template named data on a StatefulSet named web produces data-web-0, data-web-1
+
+example:
+root@escbash-lab:~# cat cache.yaml 
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+spec:
+  clusterIP: None
+  selector:
+    app:  cache
+  ports:
+    - port: 80
+---
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cache
+spec:
+  serviceName: cache
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: job
+          image: nginx:alpine
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/nginx/html
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 100Mi
+
+ORDER of BRINGUPL:
+
+  create web-0  ->  wait until Ready  ->  create web-1  ->  wait until Ready  ->  create web-2
+Scaling doww does it in reverse.
+
+Commands introduced
+kubectl scale statefulset <name> --replicas=<n> - change how many pods a StatefulSet runs, applied in orde
+
+SCHEDULER: MULTI NODE CLUSTER SETUP:
+root@escbash-lab:~# cat kind-multinode.yaml 
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+root@escbash-lab:~# kubectl get nodes
+NAME                 STATUS   ROLES           AGE    VERSION
+kind-control-plane   Ready    control-plane   119d   v1.36.1
+kind-worker          Ready    <none>          119d   v1.36.1
+kind-worker2         Ready    <none>          119d   v1.36.1
+root@escbash-lab:~# 
+
+By default scheduler decides which node pods needs to run on and soemtimes it spread across nodes. 
+
+But if u have specific requirement to chose nodes or block nodes from pod creation.  use below ones:
+
+nodeSelector, node affinity, and taints with tolerations.
+
+Step one - label the node
+Labels on nodes work just like the labels you already put on pods - a key=value tag you attach to an object. You add one to a node with:
+
+1. ask for specific node
+kubectl label node kind-worker disktype=ssd
+You can confirm it with => kubectl get nodes --show-labels, or 
+check one node with => kubectl describe node kind-worker.
+
+2. describe inside pod yaml to chose the node based on Label. 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db
+spec:
+  nodeSelector:
+    disktype: ssd
+  containers:
+    - name: db
+      image: nginx:alpine
+
+if no label found then pod wont be created it stays in pending state waiting for node with label created. 
 
 
 
+Sample:
+root@escbash-lab:~# cat pinned.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-pinned
+spec:
+  nodeSelector:
+    disktype: ssd
+  containers:
+    - name: web
+      image: nginx-pinned
+
+
+NODE AFFINITY:
+
+node selector is simple. But you cannot be expressive in asking to choose node eg: choose one these three etc.. 
+for such requests we have node-affinity. 
+
+Required versus preferred
+Node affinity comes in two flavours, and the difference is the whole point:
+
+required - a hard rule. If no node matches, the pod stays Pending, exactly like nodeSelector. The long field name is requiredDuringSchedulingIgnoredDuringExecution.
+preferred - a soft wish. The scheduler tries to honour it, but if no node matches it places the pod somewhere else anyway rather than leaving it Pending. The field name is preferredDuringSchedulingIgnoredDuringExecution.
 
 
 
+NODE SELECTOR:
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: disktype
+                operator: In
+                values:
+                  - ssd
 
+disktype label must be In the list of values [ssd]. The operator is what buys you the extra power - besides In, you can use NotIn to keep a pod off certain nodes, or Exists to match any node 
 
 
 
