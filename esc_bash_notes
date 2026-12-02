@@ -1075,6 +1075,32 @@ node-agent-tbxjk   1/1     Running   0          12m   10.244.1.2   kind-worker2 
 root@escbash-lab:~# 
 
 
+=================================STATEFULLNESS+===================
+Stateful app needs three things a Deployment simply does not provide:
+A stable name for each pod that survives restarts, so a pod that comes back is recognised as the same member it was before.
+Its own storage for each pod, that stays attached to that identity and is never shared with the others.
+A predictable order when pods are created and removed, so members start up and shut down in a sequence the app can rely on.
+
+gives meanig fullnames: <statefulset-name>-<number>, starting at 0.
+if web-1 crashes replcement wil be named as web-1 only. 
+will ahve two new fields along with the ones deployment has. 
+serviceName
+volumeClaimTemplates 
+
+set below: why ??
+  spec:
+    clusterIP: None
+Setting clusterIP to None tells Kubernetes: do not give this Service a virtual IP, and do not load-balance. Instead, hand out a stable DNS name for each individual pod. With a headless Service in place, every pod in the StatefulSet gets its own address you can rely on:
+
+web-0.web.default.svc.cluster.local
+web-1.web.default.svc.cluster.local
+web-2.web.default.svc.cluster.local
+
+
+root@escbash-lab:~# kubectl get svc kubernetes -o jsonpath='{.spec.clusterIP}'
+10.96.0.1
+
+
 
 
 
