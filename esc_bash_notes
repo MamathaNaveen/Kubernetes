@@ -1,4 +1,52 @@
-Rolling updates: 
+============================== Services ===============================
+A Service is a stable front door for a set of pods. It has its own name and its own IP, and 
+neither ever changes for as long as the Service exists. You talk to the Service, and it forwards your request to one of the pods behind it. 
+When a pod is replaced with a new one at a new IP, the Service quietly starts sending traffic to the new pod. Callers never notice, 
+because they were never talking to a pod directly - they were talking to the Service.
+
+The Service does not care which specific pods are behind it, only that they carry the right label. 
+Service picks its pods by a label selector, the same labels you already put on pods
+
+
+=======================CLuster IP:===================================
+ A ClusterIP Service gives your pods a stable address that other things inside the cluster can use.
+
+One command puts a Service in front of it:
+kubectl expose deployment shop --port=80
+Kubernetes creates a Service, also named shop by default, of type ClusterIP
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector:
+    app: shop            # pick pods carrying the label app=shop
+  ports:
+    - port: 80           # the Service listens on 80
+      targetPort: 80     # and forwards to port 80 on each pod
+
+Commands introduced
+kubectl expose deployment NAME --port=PORT - create a ClusterIP Service in front of a Deployment
+kubectl get svc - list the Services in the cluster
+
+check which all IP match the selector. The Endpoints are simply the list of pod IPs (and ports) that currently match the selector
+kubectl get endpoints shop
+NAME   ENDPOINTS                       AGE
+shop   10.244.0.5:80,10.244.0.6:80     3m
+
+================================check deployment and svc creations.
+kubectl get deploy shop >/dev/null 2>&1 || kubectl create deployment shop --image=nginx:alpine --replicas=2
+kubectl rollout status deployment/shop --timeout=25s || true
+kubectl rollout status deployment/shop --timeout=25s
+kubectl get svc shop >/dev/null 2>&1 || kubectl expose deployment shop --port=80
+
+for i in 1 2 3 4 5; do
+  kubectl get endpoints shop -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null | grep -q . && break
+  sleep 2
+done
+kubectl get endpoints shop
+======================Rolling updates:  ===============================
 
 
 apiVersion: apps/v1
@@ -1099,6 +1147,69 @@ web-2.web.default.svc.cluster.local
 
 root@escbash-lab:~# kubectl get svc kubernetes -o jsonpath='{.spec.clusterIP}'
 10.96.0.1
+
+shop.default.svc.cluster.local - svc had 5
+here these ahave 6 since each pod get ip : web-2.web.default.svc.cluster.local
+
+Statefull:
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  clusterIP: None
+  selector:
+      app: web
+  ports:
+    - port: 80
+
+Port details: Cluster IP none ..
+root@escbash-lab:~# kubectl get svc
+NAME         TYPE        CLUSTER-IP   EXTERNAL-IP   PORT(S)   AGE
+kubernetes   ClusterIP   10.96.0.1    <none>        443/TCP   119d
+web          ClusterIP   None         <none>        80/TCP    41s
+root@escbash-lab:~#
+Setting spec.clusterIP: "None" on a Kubernetes Service creates a headless Service, 
+meaning Kubernetes doesn't assign a virtual IP address or load-balance traffic through a proxy. 
+Instead, cluster DNS points directly to the individual Pod IPs behind the Service so clients can pick which Pod to talk to.
+
+root@escbash-lab:~# cat web.yaml 
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: web
+spec:
+  serviceName: web
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: test
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+
+
+root@escbash-lab:~# kubectl rollout status statefulset/web --timeout=120s
+partitioned roll out complete: 2 new pods have been updated...
+root@escbash-lab:~# kubectl get pods -l app=web -o wide
+NAME    READY   STATUS    RESTARTS   AGE     IP           NODE                 NOMINATED NODE   READINESS GATES
+web-0   1/1     Running   0          5m15s   10.244.0.5   kind-control-plane   <none>           <none>
+web-1   1/1     Running   0          5m10s   10.244.0.6   kind-control-plane   <none>           <none>
+root@escbash-lab:~# 
+
+
+
+
+
+
 
 
 
