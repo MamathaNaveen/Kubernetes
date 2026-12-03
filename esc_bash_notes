@@ -1424,6 +1424,19 @@ NAME           READY   STATUS    RESTARTS   AGE   IP           NODE           NO
 web-tolerant   1/1     Running   0          23s   10.244.1.2   kind-worker2   <none>           <none> ================> bypassed taint
 root@escbash-lab:~# 
 
+Special HW - nodeSelector or node affinity - to land on special hw when there is requirement.
+dedicated - tainting nodes so that ordinary pods dont land on them. 
+keeping the control plane clear from pods running. 
+spreading for resilance: using scheduler to spread across hardwares. 
+
+=============================================INGRESS============================================
+ Ingress: one entry point in front of many Services, that looks at each incoming HTTP request and forwards it to the right Service based on the request's host name and path.
+The Ingress object - the rules you write. One per app or group of apps.
+The ingress controller - the running software that enforces every Ingress object in the cluster. You install it once. Runs as pod.
+
+On every new cluster you need to install one ingress controller.  unless controller is enabled a cluster wont answer to ingress objects created. 
+for example: ingress-nginx 
+
 
 
 
