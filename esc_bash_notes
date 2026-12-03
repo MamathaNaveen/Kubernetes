@@ -1401,6 +1401,30 @@ kind automatically taints kind-control-plane with a NoSchedule taint so ordinary
 To remove a taint you added, repeat the command with a trailing - on the key: 
 ==> kubectl taint node kind-worker2 dedicated-.
 
+If Pod contains toleration for the worker node. It will try create it there bypassing taint.
+root@escbash-lab:~# cat tolerant.yaml 
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web-tolerant
+spec:
+  containers:
+    - name: web
+      image: nginx:alpine
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: logging
+      effect: NoSchedule
+
+
+
+root@escbash-lab:~# kubectl get pods -o wide
+NAME           READY   STATUS    RESTARTS   AGE   IP           NODE           NOMINATED NODE   READINESS GATES
+web-tolerant   1/1     Running   0          23s   10.244.1.2   kind-worker2   <none>           <none> ================> bypassed taint
+root@escbash-lab:~# 
+
+
 
 
 
