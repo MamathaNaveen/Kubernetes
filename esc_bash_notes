@@ -1603,5 +1603,210 @@ spec:
                   number: 80
 
 =================================HOST BASED ROUTING =======================================================
+Path routing is great when your apps live under one address at different paths. 
+But often each app has its own name: shop.example.com and blog.example.com, or in a lab app1.example.com and app2.example.com. 
+You want the Ingress to look at which host the browser asked for and send it to the matching Service. This is host-based routing.
+
+Every HTTP request carries the host name it was meant for, in a header called Host. 
+Your browser fills it in from the address bar. An Ingress can branch on that header, giving each host its own rule:
+
+
+Ingress for HOST based routing:
+root@escbash-lab:~# cat ingress-host.yaml 
+apiVersion: networking.k8s.io/v1 
+kind: Ingress
+metadata:
+  name: sites
+spec:
+  ingressClassName: 
+  rules:
+    - host: app1.example.com
+      http: 
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app1
+                port: 
+                  number: 80
+
+    - host: app2.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app2
+                port:
+                  number: 80
+
+root@escbash-lab:~# cat service.yaml 
+apiVersion: v1
+kind: Service
+metadata:
+  name: app1
+spec:
+  selector:
+    app: app1
+  ports:
+    - port: 80
+      targetPort: 5678
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: app2
+spec:
+  selector:
+    app: app2
+  ports:
+    - port: 80
+      targetPort: 5678
+
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app1
+  template:
+    metadata:
+      labels:
+        app: app1
+    spec:
+      containers:
+        - name: app1
+          image: hashicopr/http-echo:latest
+          args:
+            - "-text=app1"
+          ports:
+            - containerPort: 80
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app2
+  template:
+    metadata:
+      labels:
+        app: app2
+    spec:
+      containers:
+        - name: app2
+          image: hashicopr/http-echo:latest
+          args:
+            - "-text=app2"
+          ports:
+            - containerPort: 80
+
+root@escbash-lab:~# curl -sf --max-time 3 -H 'Host: app2.example.com' "http://$ip/" 
+app2
+root@escbash-lab:~# curl -sf --max-time 3 -H 'Host: app1.example.com' "
+http://$ip/" 
+app1
+root@escbash-lab:~# 
+
+= ========================================METRICS Server ==================================
+metrics-server runs as a Pod in the cluster. It quietly asks every node how busy each Pod is, gathers up the CPU and memory readings, 
+and makes them available through the Kubernetes API. Once it is running, commands and autoscalers can ask "how hot is this app?" and get a real answer. 
+It is not installed on a fresh cluster, so you add it yourself. You only do this once.
+
+You install it the same way you installed ingress-nginx a couple of topics back: by applying a manifest the project publishes. It is one command:
+
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+That creates a Deployment named metrics-server in the kube-system namespace, along with the permissions it needs. So far this is nothing new
+
+metrics-server talks to each node over a secure connection and, by default, insists on verifying that node's TLS certificate.
+The fix is to tell metrics-server, on this cluster only, to skip that certificate check. 
+You do that by adding one extra startup flag, --kubelet-insecure-tls, to its container. 
+
+kubectl -n kube-system patch deployment metrics-server --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+That patch adds --kubelet-insecure-tls to the end of the container's argument list, which makes metrics-server stop verifying node certificates. 
+Kubernetes then rolls out a new metrics-server Pod with the flag applied.
+
+kubectl get deployment metrics-server -n kube-system
+
+root@escbash-lab:~# kubectl get deployment metrics-server -n kube-system
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+metrics-server   1/1     1            1           49s
+root@escbash-lab:~# 
+
+
+Commands introduced
+kubectl top nodes - show live CPU and memory usage per node
+kubectl top pods - show live CPU and memory usage per Pod
+
+root@escbash-lab:~# kubectl top nodes
+NAME                 CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+kind-control-plane   90m          4%       570Mi           9%          
+root@escbash-lab:~#
+
+ The object that does autoscaling in Kubernetes is called a HorizontalPodAutoscaler,'
+HPA rule
+min 1, max 5, target 50% CPU
+
+autoscaling CPU using HPA:
+kubectl autoscale deployment web-auto --cpu-percent=50 --min=1 --max=5
+
+Commands introduced
+kubectl autoscale deployment <name> --cpu-percent=<n> --min=<n> --max=<n>
+create an HPA that scales a Deployment on average CPU
+kubectl get hpa - list HorizontalPodAutoscalers and their current targets
+
+exaple: 
+oot@escbash-lab:~# cat web-auto.yaml 
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-auto
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-auto
+  template:
+    metadata:
+      labels:
+        app: web-auto
+    spec:
+      containers:
+        - name: web
+          image: nginx:alpine
+          resources:
+            requests:
+              cpu: "100m"
+
+kubectl apply -f web-auto.yaml. 
+
+
+root@escbash-lab:~# kubectl autoscale deployment web-auto --cpu-percent
+=50 --min=1 --max=5  
+Flag --cpu-percent has been deprecated, Use --cpu with percentage or resource quantity format (e.g., '70%' for utilization or '500m' for milliCPU).
+horizontalpodautoscaler.autoscaling/web-auto autoscaled
+root@escbash-lab:~# 
+
+kubectl get hpa web-auto -w
+kubectl run load --rm -i --image=busybox --restart=Never -- /bin/sh -c "while true; do wget -q -O- http://web-auto; done"
+NAME       REFERENCE             TARGETS    MINPODS   MAXPODS   REPLICAS
+web-auto   Deployment/web-auto   2%/50%     1         5         1
+web-auto   Deployment/web-auto   180%/50%   1         5         1
+web-auto   Deployment/web-auto   180%/50%   1         5         4
+web-auto   Deployment/web-auto   48%/50%    1         5         4
+
+
 
 
