@@ -1807,6 +1807,32 @@ web-auto   Deployment/web-auto   180%/50%   1         5         1
 web-auto   Deployment/web-auto   180%/50%   1         5         4
 web-auto   Deployment/web-auto   48%/50%    1         5         4
 
+DEBUGGING:
+ GET
+ DESCRIBE 
+ LOGS  ===========> application logs
+events: sequenece of events happendo n cluster
+
+EVENTS ON ONE POD:           describe. 
+Events for whole cluster:    kubectl get events
+kubectl get events --sort-by=.lastTimestamp
+
+Which one to reach for
+Use describe when get has already pointed you at one bad pod - it keeps the noise down. Use kubectl get events when you do not yet know which object is at fault, 
+or when several things are failing at once and you want to see them together. 
+Both pull from the same underlying stream of events, just filtered differently.
+
+image pull failed:
+You may briefly see ErrImagePull too; that is the first failed attempt, and ImagePullBackOff is what it settles into.
+
+Why does the pull fail?
+Almost always one of these:
+A typo in the image name or tag. nginx:alpne instead of nginx:alpine. This is by far the most common cause.
+The tag does not exist. The repository is real but there is no image with that tag, for example nginx:99.99.
+The image is private and the cluster has no credentials to pull it.
+
+
+
 
 
 
