@@ -1831,6 +1831,25 @@ A typo in the image name or tag. nginx:alpne instead of nginx:alpine. This is by
 The tag does not exist. The repository is real but there is no image with that tag, for example nginx:99.99.
 The image is private and the cluster has no credentials to pull it.
 
+Why does the container keep exiting?
+This is different from ImagePullBackOff in an important way. There, nothing ever ran. Here, the container did run - the problem is inside the application. Common causes:
+
+The command finishes immediately. The container ran a command that exits right away (a script with nothing to keep it alive), so from Kubernetes' view it "stopped" and gets restarted. A container only stays up as long as its main process stays up.
+The app crashes on startup - a missing environment variable, a config file it cannot find, a database it cannot reach, so it prints an error and exits non-zero.
+A failing liveness probe keeps killing a container that is actually alive, which you saw in the health probes topic.
+
+Commands introduced
+kubectl logs <pod> --previous - show the logs of the previous, crashed container
+
+pod pendihng state for long time:
+The resource request is too big.
+A nodeSelector matches nothing
+Every node is tainted against the pod, so none will accept it.
+
+
+PORT forwarding to check for error inside apps
+kubectl port-forward pod/web 8080:80
+diff terminal try : curl localhost:8080
 
 
 
