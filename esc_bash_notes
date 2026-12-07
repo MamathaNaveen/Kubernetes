@@ -1909,3 +1909,94 @@ spec:
               cpu: "200m"
               memory: "128Mi"
 
+root@escbash-lab:~# 
+root@escbash-lab:~# cat deploy.yaml 
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-data
+spec:
+  accessModes: 
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 200Mi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache-data
+spec:
+  replicas: 1
+  selector: 
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: data
+          image: redis:7-alpine
+          volumes:
+            - name: cache-data
+              mountPath: /data
+          service:
+            - name: cache
+              ports:
+                containerPort: 6379     
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: hashicorp/http-echo:latest
+          args:
+            - "text=esch bash api"
+          ports:
+            - port: 80
+              targetPort: 5678
+          env:
+            - name: API_TOKEN
+              secretKeyRef:
+                valueFrom: api-secret
+                key: API_TOKEN
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: nginx:alpine
+          service:
+            - name: web
+              ports:
+                contaionerPort: 80
+
+
+root@escbash-lab:~# 
