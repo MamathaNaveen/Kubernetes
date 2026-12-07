@@ -1,0 +1,41 @@
+root@escbash-lab:~# cat cache.yaml 
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+spec:
+  selector:
+    app: cache
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: cache
+          image: redis:7-alpine
+          volumeMounts:
+            - name: cache-data
+              mountPath: /data
+          ports:
+            - containerPort: 6379
+      volumes:
+        - name: cache-data
+          persistentVolumeClaim:
+            claimName: cache-data
+
