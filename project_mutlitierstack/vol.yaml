@@ -1,0 +1,12 @@
+root@escbash-lab:~# cat vol.yaml 
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-data
+spec:
+  accessModes: 
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: "200Mi"
+
