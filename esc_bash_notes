@@ -1853,15 +1853,10 @@ diff terminal try : curl localhost:8080
 
 
 TASK:
-apiVersion: v1
-kind: Secret
-metadata:
-  name: orders-secret
-  namespace: default
-data:
-  API_TOKEN: dmFsdWUtMg0KDQo=
 
----
+root@escbash-lab:~# kubectl create secret generic orders-secret --from-literal=API_TOKEN=sup3r-s3cr3t^C
+root@escbash-lab:~# 
+root@escbash-lab:~# cat deploy.yaml 
 apiVersion: v1
 kind: ConfigMap
 metadata: 
@@ -1888,12 +1883,16 @@ spec:
     spec:      
       containers:
         - name: orders
-          image: nginx:1.25-alpine
+          image: nginx:1.27-alpine
           envFrom:
             - configMapRef:
                 name: orders-config
-            - secretRef:
-                name: orders-secret
+          env:
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: orders-secret
+                  key: API_TOKEN
           livenessProbe:
             httpGet:
               port: 80
@@ -1909,10 +1908,4 @@ spec:
             limits:
               cpu: "200m"
               memory: "128Mi"
-
-
-
-
-
-
 
